@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# 运行期数据（本地岗位快照、缓存）
+data/*
+!data/.gitkeep
+
+# 生成的报告（HTML）
+report/*
+!report/.gitkeep
+
+# 系统/环境
+_acl-recovery/
+*.log
+.DS_Store
+Thumbs.db
