@@ -18,7 +18,7 @@ from . import config, query, store
 from .enrich import enrich
 from .models import Job
 from .report import build_filtered_html
-from .score import classify, rank, score_job
+from .score import classify, keep_default, rank, score_job
 
 
 def _emit(progress, step: str, detail: str = "") -> None:
@@ -46,7 +46,8 @@ def build_plan(text: str) -> dict:
         kws += ["AI开发", "大模型", "Agent"]
     elif cond.get("track") == "Java":
         kws += ["Java开发", "后端开发"]
-    else:
+    if not kws:
+        # 什么方向都没识别出来时，用默认技术词兜底
         kws += ["AI开发", "Java开发"]
     # 去重 + 限量
     kws = list(dict.fromkeys(k for k in kws if k))[:3]
@@ -131,13 +132,24 @@ def run(text: str, progress=None, use_cache: bool = False) -> dict:
     for j in jobs:
         score_job(j, strict=True)
     jobs = _dedupe(jobs)
-    jobs = [j for j in jobs if j.track and any(c in j.city for c in config.CITIES)]
+    # 不再强制要求 track：AI/Java 方向按 track 过滤噪声，其他行业直接保留
+    jobs = [j for j in jobs if keep_default(j) and any(c in j.city for c in config.CITIES)]
     jobs = rank(jobs)
 
     _emit(progress, "filter", "按条件过滤")
     rows = query.run_filter([j.to_dict() for j in jobs], cond)
     rows.sort(key=lambda r: (0 if r.get("confidence") == "title" else 1,
                              -int(r.get("score") or 0)))
+
+    # 更新快照：控制台后续筛选/导出能看到这次抓到的数据
+    try:
+        store.save_snapshot({
+            "generated_at": datetime.now().isoformat(timespec="seconds"),
+            "sources": status,
+            "jobs": [j.to_dict() for j in jobs],
+        })
+    except Exception:  # noqa: BLE001
+        pass
 
     _emit(progress, "report", "生成 HTML")
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")

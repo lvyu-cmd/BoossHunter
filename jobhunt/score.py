@@ -32,15 +32,11 @@ def _hit(title: str, keywords: list[str]) -> str | None:
 
 
 def classify(title: str, query_track: str = "", strict: bool = False) -> tuple[str, str]:
-    """返回 (track, confidence)。只保留开发岗：AI应用 / Java。
+    """返回 (track, confidence)。track = AI应用 / Java / ""。
 
-    用户明确要开发岗，所以：
-      - 产品经理 / 运营 / 市场 / 商务 → 排除
-      - 算法 / 研究 → 排除
-      - AI 方向必须同时有 AI 信号 + 开发信号才算
+    track 只用来给 AI/Java 技术岗加标签和加分；空 track 表示"其他行业岗位"，
+    不再被丢弃（项目支持任意行业，由用户需求的关键词决定采什么）。
     """
-    if _hit(title, config.NON_TECH) or _hit(title, config.EXCLUDE_ROLE):
-        return "", ""
 
     ai_hit = _hit(title, config.AI_STRONG)
     java_hit = _hit(title, config.TRACKS["Java"]["keywords"])
@@ -181,6 +177,14 @@ def score_job(job: Job, strict: bool = False) -> Job:
     job.score_detail = detail
     job.score = sum(detail.values())
     return job
+
+
+def keep_default(job: Job) -> bool:
+    """默认过滤规则：AI/Java 方向的检索结果要有 track；其他行业检索的直接保留。
+
+    这样既保持技术方向的噪声过滤，又能让"会计""护士"这类任意关键词的岗位进来。
+    """
+    return bool(job.track) or (job.query_track not in ("AI应用", "Java"))
 
 
 def rank(jobs: list[Job]) -> list[Job]:

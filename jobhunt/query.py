@@ -34,6 +34,29 @@ TECH_WORDS = [
 # 软条件标签：岗位标签里常见，筛选时走 keyword 匹配（会一起搜 tags）
 SOFT_TAGS = ["可转正", "转正", "不加班", "双休", "远程", "大一大二", "零基础", "包吃", "包住"]
 
+# 行业 / 职能词：识别为关键词，让"会计""运营""护士"这类需求也能直接搜
+INDUSTRY_WORDS = [
+    # 财经 / 职能
+    "会计", "财务", "审计", "税务", "出纳", "人力资源", "HR", "行政", "法务", "律师",
+    "采购", "供应链", "物流", "仓储", "客服", "外贸", "跟单", "报关",
+    # 市场 / 运营 / 内容
+    "销售", "市场", "品牌", "公关", "运营", "新媒体运营", "新媒体", "电商", "直播",
+    "产品经理", "产品运营", "产品",
+    "编辑", "记者", "文案", "平面设计", "UI设计", "视觉设计", "视频剪辑", "摄影", "主播",
+    # 教育 / 医疗 / 服务
+    "教师", "老师", "教育", "培训", "讲师", "护士", "医护", "医生", "药剂", "药学", "医药",
+    "酒店", "旅游", "餐饮", "零售", "快消", "房地产", "物业", "翻译",
+    # 工科 / 制造
+    "机械", "电气", "自动化", "土木", "建筑", "工程", "制造", "生产", "工艺",
+    "质检", "质量", "设备", "维修", "化工", "材料", "生物", "食品", "新能源",
+    "汽车", "能源", "环保", "电力", "通信",
+    # 金融
+    "金融", "银行", "证券", "保险", "投资", "风控",
+]
+
+# 识别行业词时按长度倒序，避免"新媒体"先于"新媒体运营"命中
+_INDUSTRY_SORTED = sorted(INDUSTRY_WORDS, key=len, reverse=True)
+
 
 def empty() -> dict:
     return {
@@ -133,20 +156,56 @@ def parse_local(text: str) -> dict:
     # 排除词
     c["exclude"] = _parse_exclude(t)
 
-    # 技术词 → keyword
-    for w in TECH_WORDS:
-        if w.lower() in t.lower():
-            c["keyword"] = w
-            break
-
-    # 没技术词就找软条件标签（可转正/不加班/远程…）
-    if not c["keyword"]:
-        for w in SOFT_TAGS:
-            if w in t:
-                c["keyword"] = w
-                break
+    # 关键词：技术词 / 行业词 / 软条件 / 剩余文字兜底
+    c["keyword"] = _extract_keyword(t, c)
 
     return normalize(c)
+
+
+def _extract_keyword(t: str, c: dict) -> str:
+    """从需求里提取岗位方向关键词。
+
+    顺序：技术词 → 行业/职能词（最长优先）→ 软条件 → 剩余文字兜底。
+    剩余文字兜底只在没识别出方向时用（如"兽医""花艺师"这种词表没收的行业）。
+    """
+    # 1) 技术词
+    for w in sorted(TECH_WORDS, key=len, reverse=True):
+        if w.lower() in t.lower():
+            return w
+
+    # 2) 行业 / 职能词
+    for w in _INDUSTRY_SORTED:
+        if w in t:
+            return w
+
+    # 3) 软条件
+    for w in SOFT_TAGS:
+        if w in t:
+            return w
+
+    # 4) 已识别出 AI/Java 方向时不再兜底，避免把"AI""开发"当关键词误过滤
+    if c.get("track"):
+        return ""
+
+    # 5) 剩余文字兜底：删掉已知条件词，取第一个像样的片段
+    known = (
+        list(config.CITIES) + INDUSTRY_WORDS + TECH_WORDS + SOFT_TAGS
+        + ["人工智能", "AI", "实习", "校招", "秋招", "春招", "应届", "央国企", "央企",
+           "国企", "国有", "中小厂", "中小企业", "大厂", "本科", "大专", "硕士", "博士",
+           "不要", "排除", "不接受", "不想要", "别要", "求职", "招聘", "岗位", "工作",
+           "职位", "行业", "方向", "方面", "公司", "企业", "我想找", "我想", "找一份",
+           "有没有", "推荐", "请帮我", "帮我", "我要", "我", "想", "找", "的", "一份",
+           "个", "请", "帮", "要", "应聘", "求职"]
+    )
+    s = t
+    for w in sorted(set(w for w in known if w), key=len, reverse=True):
+        s = s.replace(w, " ")
+    s = re.sub(r"\d+\s*(?:元|块|k|K)?\s*(?:[/每]\s*[天月])?", " ", s)
+    s = re.sub(r"[，。,.!！?？、；;：:/\s（）()【】\[\]|]+", " ", s)
+    for p in s.split():
+        if 2 <= len(p) <= 8:
+            return p
+    return ""
 
 
 def salary_floor(salary: str) -> int | None:

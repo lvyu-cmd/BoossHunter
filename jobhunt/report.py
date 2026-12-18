@@ -53,7 +53,7 @@ a{color:inherit;text-decoration:none}
 .pill strong{color:#fff}
 
 /* ---------- stats ---------- */
-.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:-38px;position:relative;z-index:2}
+.stats{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;margin-top:-38px;position:relative;z-index:2}
 .stat{background:var(--card);border-radius:14px;padding:16px 14px;box-shadow:var(--shadow);border:1px solid var(--line)}
 .stat .n{font-size:25px;font-weight:750;letter-spacing:-.5px;line-height:1.15}
 .stat .l{font-size:12px;color:var(--muted);margin-top:3px}
@@ -268,6 +268,7 @@ def build_html(jobs: list[Job], source_status: list[dict], out_path: str) -> str
     n_ai_a = sum(1 for r in rows if r["track"] == "AI应用")
     n_ai_p = sum(1 for r in rows if r["track"] == "AI产品")
     n_jv = sum(1 for r in rows if r["track"] == "Java")
+    n_other = n_total - n_ai_a - n_jv
     n_intern = sum(1 for r in rows if r["job_type"] == "实习")
     n_soe = sum(1 for r in rows if r.get("tier") == "央国企")
     n_mid = sum(1 for r in rows if r.get("tier") == "中小厂")
@@ -291,7 +292,7 @@ def build_html(jobs: list[Job], source_status: list[dict], out_path: str) -> str
         return "".join(out)
 
     chips_track = chip_group("track", [
-        ("", "全部开发岗"), ("AI应用", "AI 开发"), ("Java", "Java 开发"),
+        ("", "全部岗位"), ("AI应用", "AI 开发"), ("Java", "Java 开发"),
     ], default="")
     chips_type = chip_group("type", [
         ("", "全部类型"), ("实习", "实习"), ("校招", "校招"), ("社招", "社招"),
@@ -389,6 +390,7 @@ def build_html(jobs: list[Job], source_status: list[dict], out_path: str) -> str
     <div class="stat mid"><div class="n">{n_mid}</div><div class="l">中小厂</div></div>
     <div class="stat ai"><div class="n">{n_ai_a}</div><div class="l">AI 开发</div></div>
     <div class="stat jv"><div class="n">{n_jv}</div><div class="l">Java</div></div>
+    <div class="stat"><div class="n">{n_other}</div><div class="l">其他行业</div></div>
     <div class="stat it"><div class="n">{n_intern}</div><div class="l">实习岗</div></div>
   </div>
 
@@ -426,8 +428,8 @@ def build_html(jobs: list[Job], source_status: list[dict], out_path: str) -> str
 
   <div class="foot">
     <b>怎么用：</b>先按「匹配分」从上往下看；想按企业性质排就切「央国企 / 中小厂优先」。<br>
-    <b>只要开发岗：</b>产品经理、产品运营、算法研究、市场/商务这类岗位已整类排除，不进入报告。
-    报告里只有 <b>AI 开发</b>（AI 信号 + 开发信号）和 <b>Java 开发</b>（Java/后端/服务端/全栈）两类。<br>
+    <b>全行业：</b>不限于开发岗——会计、运营、设计、销售、医护等岗位都能通过需求关键词采集；
+    <b>AI 开发</b> 和 <b>Java 开发</b> 只是默认技术方向，带方向标签的岗位会额外加分。<br>
     <b>分数怎么来的：</b>志愿命中（AI开发 96 / Java 55）+ 城市 + 实习/校招
     + <b>企业分层</b>（央国企 +30、中小厂 +20、大厂 +0）+ 学历门槛（要求硕博 −18、本科可投 +6）。<br>
     <b>为什么大厂不加分：</b>你是末流二本，大厂投了大概率石沉大海，把简历和精力留给央国企和中小厂更划算。大厂岗位仍然保留，想投可以筛「大厂」看。<br>
@@ -481,6 +483,7 @@ def build_filtered_html(jobs: list[dict], conditions: dict, meta: dict, out_path
         jt = j.get("job_type") or ""
         track_cls = {"AI应用": "ai", "Java": "jv"}.get(track, "ag")
         track_txt = {"AI应用": "AI开发", "Java": "Java"}.get(track, track)
+        track_tag = f'<span class="tag {track_cls}">{_esc(track_txt)}</span>' if track else ""
         tier_cls = {"央国企": "soe", "中小厂": "mid"}.get(tier, "ag")
         jt_cls = {"实习": "it", "校招": "cm"}.get(jt, "ag")
         tags = "".join(
@@ -498,8 +501,8 @@ def build_filtered_html(jobs: list[dict], conditions: dict, meta: dict, out_path
             f'<div class="meta">'
             f'<span><b>{_esc(j.get("company"))}</b></span>'
             f'<span>{_esc(j.get("city"))}</span>'
-            f'<span class="tag {track_cls}">{_esc(track_txt)}</span>'
             f'<span class="tag {tier_cls}">{_esc(tier)}</span>'
+            f'{track_tag}'
             f'<span class="tag {jt_cls}">{_esc(jt)}</span>'
             f'{sal}{deg}{tags}'
             f'</div></div>'

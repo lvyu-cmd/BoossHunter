@@ -45,6 +45,12 @@ def load_snapshot() -> dict:
     return {"generated_at": "", "sources": [], "jobs": []}
 
 
+def save_snapshot(data: dict) -> None:
+    """更新 jobs_latest.json（Agent 抓取后调用，让控制台能接着筛）。"""
+    with _lock:
+        _atomic_write(SNAPSHOT, json.dumps(data, ensure_ascii=False, indent=1))
+
+
 def save_raw_cache(jobs: list[dict]) -> None:
     with _lock:
         _atomic_write(RAW_CACHE, json.dumps(jobs, ensure_ascii=False))

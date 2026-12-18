@@ -116,8 +116,19 @@ def enrich_one(job: Job) -> Job:
 
 
 def enrich(jobs: list[Job]) -> list[Job]:
-    """只回填「实习僧 + 靠搜索意图推断」的岗位，控制请求量。"""
-    targets = [j for j in jobs if j.source == "实习僧" and j.confidence == "query"]
+    """回填实习僧岗位的真实标题与薪资。
+
+    两类需要回填：
+      1) 技术类里靠搜索意图推断的岗位（标题被混淆）
+      2) 其他行业（query_track 为空）的岗位——它们的标题同样被字体混淆
+    """
+    targets = [
+        j for j in jobs
+        if j.source == "实习僧" and (
+            j.confidence == "query"
+            or (not j.track and j.query_track not in ("AI应用", "Java"))
+        )
+    ]
     if not targets:
         return jobs
     print(f"  → 回填详情页 {len(targets)} 条（实习僧，修正被混淆的岗位名）...")

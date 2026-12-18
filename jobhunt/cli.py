@@ -12,7 +12,7 @@ from . import config
 from .enrich import enrich
 from .models import Job
 from .report import build_html
-from .score import classify, rank, score_job
+from .score import classify, keep_default, rank, score_job
 from .sources import fetch_all
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -168,12 +168,12 @@ def main(argv: list[str] | None = None) -> int:
     # 回填后原本不同的混淆标题可能撞成同一个，再合并一次
     jobs = dedupe(jobs)
     raw_n = len(jobs)
-    # 只留命中志愿的（硬件/前端/运营等无关岗直接排掉，免得报告变成垃圾场）
-    jobs = [j for j in jobs if j.track]
+    # 默认过滤：AI/Java 方向只留命中 track 的；其他行业检索的直接保留
+    jobs = [j for j in jobs if keep_default(j)]
     # 只留广东的（有些岗位标注"全国"或外地办公）
     jobs = [j for j in jobs if any(c in j.city for c in config.CITIES)]
     jobs = rank(jobs)
-    print(f"  命中志愿且在广东 {len(jobs)} 条（排除 {raw_n - len(jobs)} 条无关/外地岗）")
+    print(f"  命中且在广东 {len(jobs)} 条（排除 {raw_n - len(jobs)} 条无关/外地岗）")
     if os.environ.get("JOBRADAR_DEBUG"):
         from collections import Counter
         print(f"    [debug] 最终 track: {dict(Counter(j.track for j in jobs))}")

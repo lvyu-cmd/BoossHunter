@@ -54,6 +54,22 @@ class TestParseLocal(unittest.TestCase):
         c = query.parse_local("深圳 AI 开发，不要外包")
         self.assertEqual(c["exclude"], ["外包"])
 
+    def test_industry_keyword(self):
+        c = query.parse_local("深圳 会计 实习")
+        self.assertEqual(c["keyword"], "会计")
+        self.assertEqual(c["track"], "")
+        self.assertEqual(c["city"], "深圳")
+
+    def test_industry_keyword_newmedia(self):
+        c = query.parse_local("广州 新媒体运营 校招")
+        self.assertEqual(c["keyword"], "新媒体运营")
+        self.assertEqual(c["job_type"], "校招")
+
+    def test_industry_leftover(self):
+        c = query.parse_local("我想找深圳的兽医岗位")
+        self.assertEqual(c["keyword"], "兽医")
+        self.assertEqual(c["city"], "深圳")
+
 
 class TestNormalize(unittest.TestCase):
     def test_whitelist(self):
